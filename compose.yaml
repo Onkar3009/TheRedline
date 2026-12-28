@@ -1,0 +1,12 @@
+services:
+  retail:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:7860:7860"
+    volumes:
+      - ${RETAIL_RUNTIME_DIR:?Set RETAIL_RUNTIME_DIR}/emb_clip.npy:/srv/retail/emb_clip.npy:ro
+      - ${RETAIL_RUNTIME_DIR}/models/random_forest_model.joblib:/srv/retail/models/random_forest_model.joblib:ro
+      - ${RETAIL_RUNTIME_DIR}/data/customers_sampled.csv:/srv/retail/data/customers_sampled.csv:ro
+      - ${RETAIL_RUNTIME_DIR}/data/transactions_sampled.csv:/srv/retail/data/transactions_sampled.csv:ro
+      - ${RETAIL_RUNTIME_DIR}/data/sampled_images:/srv/retail/data/sampled_images:ro
