@@ -64,31 +64,9 @@ $('upload').onchange=async event=>{
 };
 $('clear').onclick=()=>{searchVersion++; $('matches').hidden=true; $('upload').value=''; $('status').textContent='';};
 document.querySelectorAll('.close').forEach(button=>button.onclick=()=>button.closest('dialog').close());
-const storageKey='theredline.customers.v1';
-let saved=[];
-try { saved=JSON.parse(localStorage.getItem(storageKey)||'[]'); } catch {}
-const customers=[...Retail.people,...saved];
-function profile(){
-  const p=customers[$('customer').value], risk=Retail.risk(p.days,p.orders);
-  $('profile').replaceChildren(el('h2',p.name),el('p',p.days+' days since last purchase · '+p.orders+' orders'),el('strong',Math.round(100*risk)+'% estimated inactivity risk'),el('p',risk>=.5?'Suggested action: send a personal check-in.':'Suggested action: recommend products from the current collection.'));
-}
-function dashboard(selected=0){
-  $('customer').replaceChildren(...customers.map((p,i)=>new Option(p.name,String(i))));
-  $('customer').value=String(selected);
-  const high=customers.filter(p=>Retail.risk(p.days,p.orders)>=.5).length;
-  $('metrics').replaceChildren(...[[customers.length,'Customers'],[high,'At elevated risk'],[customers.length-high,'Lower risk']].map(([v,title])=>{const box=el('div');box.append(el('strong',v),el('span',title));return box;}));
-  profile();
-}
-$('customer').onchange=profile; $('add').onclick=()=>$('entry').showModal();
-$('form').onsubmit=e=>{
-  e.preventDefault(); const person={name:$('who').value.trim(),days:Number($('days').value),orders:Number($('orders').value)};
-  if (!person.name) return;
-  saved.push(person); customers.push(person); localStorage.setItem(storageKey,JSON.stringify(saved));
-  dashboard(customers.length-1); $('entry').close(); e.target.reset();
-};
 function navigate(){
   const churn=['#churn','#client'].includes(location.hash);
   $('churn').hidden=!churn; $('collection').hidden=churn;
   document.querySelectorAll('nav a').forEach(a=>{if(a.hash===(churn?'#churn':'#collection')) a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
 }
-dashboard(); navigate(); window.addEventListener('hashchange',navigate);
+navigate(); window.addEventListener('hashchange',navigate);
