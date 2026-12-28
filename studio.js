@@ -1,76 +1,94 @@
-const byId=id=>document.getElementById(id);
-const {catalog,people,risk,recommend,distance}=Retail;
-const outlines={
-  'Box tee':[[34,18],[24,20],[9,34],[20,47],[29,41],[29,82],[71,82],[71,41],[80,47],[91,34],[76,20],[65,18],[59,24],[41,24]],
-  'Field coat':[[32,13],[20,20],[9,73],[23,77],[29,49],[27,89],[73,89],[71,49],[77,77],[91,73],[80,20],[65,13],[50,22]],
-  'Wide trouser':[[29,12],[71,12],[80,90],[56,90],[49,43],[44,90],[19,90]],
-  'Shift dress':[[34,12],[43,12],[50,21],[57,12],[66,12],[62,40],[81,88],[19,88],[38,40]]
-};
-function draw(item){
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=100;
-  const ctx=canvas.getContext('2d');
-  ctx.fillStyle='#f4f0e9';ctx.fillRect(0,0,100,100);
-  ctx.fillStyle=item.color;ctx.beginPath();
-  outlines[item.kind].forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
-  ctx.closePath();ctx.fill();ctx.strokeStyle='#343034';ctx.lineWidth=.7;ctx.stroke();
-  return canvas;
+const $ = id => document.getElementById(id);
+const el = (tag, text) => Object.assign(document.createElement(tag), {textContent:text ?? ''});
+const best = [...products].sort((a,b)=>b.sales-a.sales);
+const signatures = new Map();
+function signature(img) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 16;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#eee';
+  ctx.fillRect(0,0,16,16);
+  ctx.drawImage(img,0,0,16,16);
+  return ctx.getImageData(0,0,16,16).data;
 }
-function descriptor(image){
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=12;
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#f4f0e9';ctx.fillRect(0,0,12,12);
-  const scale=12/Math.max(image.width,image.height);
-  const w=image.width*scale,h=image.height*scale;
-  ctx.drawImage(image,(12-w)/2,(12-h)/2,w,h);
-  return Array.from(ctx.getImageData(0,0,12,12).data).filter((_,i)=>i%4!==3);
+function decode(src) {
+  const img = new Image();
+  img.src = src;
+  return img.decode().then(()=>img);
 }
-const vectors=catalog.map(item=>descriptor(draw(item)));
-let sequence=0;
-function display(list,title){
-  byId('ranking').textContent=title;const grid=byId('items');grid.replaceChildren();
-  for(const item of list){
-    const button=document.createElement('button');button.className='piece';
-    const name=document.createElement('strong');name.textContent=item.tone+' '+item.kind;
-    const detail=document.createElement('small');detail.textContent=item.sales+' units sold';
-    button.append(draw(item),name,detail);button.onclick=()=>{
-      sequence++;byId('kind').selectedIndex=0;
-      closest(vectors[item.id],item);
-    };grid.append(button);
+const ready = Promise.all(products.map(async p => signatures.set(p.id,signature(await decode(p.photo)))));
+function distance(a,b) {
+  let sum = 0;
+  for (let i=0;i<a.length;i+=4) {
+    for (let channel=0;channel<3;channel++) sum += ((a[i+channel]-b[i+channel])/255)**2;
   }
+  return sum/(3*256);
 }
-function closest(vector,source){
-  const ranked=catalog.filter(item=>item!==source).sort((a,b)=>distance(vector,vectors[a.id])-distance(vector,vectors[b.id]));
-  const best=ranked[0];
-  display(ranked.slice(0,6),source?'Similar to '+source.tone+' '+source.kind:'Closest catalog match: '+best.tone+' '+best.kind);
+function rank(sample, product) {
+  const score = p => distance(sample,signatures.get(p.id)) + (product && product.category !== p.category ? .08 : 0);
+  return products.filter(p=>p.id!==product?.id).sort((a,b)=>score(a)-score(b)).slice(0,6);
 }
-function bestsellers(){
-  sequence++;byId('photo').value='';
-  const kind=byId('kind').value;
-  display(catalog.filter(i=>kind==='All garments'||i.kind===kind).sort((a,b)=>b.sales-a.sales),'Bestsellers');
+function grid(target,items) {
+  target.replaceChildren(...items.map(p=>{
+    const button=el('button'); button.className='card';
+    const img=el('img'); img.src=p.photo; img.alt=p.color+' '+p.kind;
+    button.append(img,el('strong',p.name),el('small',p.kind+' · '+p.color));
+    button.onclick=async()=>{
+      await ready;
+      const hero=img.cloneNode();
+      $('detail').replaceChildren(hero,el('h2',p.name),el('p',p.description),el('p','Article '+p.id+' · '+p.sales.toLocaleString()+' recorded sales'));
+      grid($('similar'),rank(signatures.get(p.id),p));
+      if (!$('product').open) $('product').showModal();
+      $('product').scrollTop=0;
+    };
+    return button;
+  }));
 }
-for(const kind of Object.keys(outlines))byId('kind').add(new Option(kind));
-byId('kind').onchange=bestsellers;
-byId('reset').onclick=()=>{byId('kind').selectedIndex=0;bestsellers();};
-byId('photo').onchange=async event=>{
-  const ticket=++sequence,file=event.target.files[0];if(!file)return;
-  try{
-    if(file.size>8*1024*1024)throw Error();
-    const image=await createImageBitmap(file);
-    try{if(ticket===sequence){byId('kind').selectedIndex=0;closest(descriptor(image));}}finally{image.close();}
-  }catch{if(ticket===sequence)display([],'Choose a valid PNG, JPEG or WebP under 8 MB.');}
+grid($('best'),best.slice(0,8));
+for (const group of [...new Set(best.map(p=>p.category))].sort()) {
+  const section=el('section'), list=el('div'); list.className='grid';
+  section.append(el('h3',group),list); $('groups').append(section);
+  grid(list,best.filter(p=>p.category===group));
+}
+let searchVersion=0;
+$('upload').onchange=async event=>{
+  const file=event.target.files[0]; if (!file) return;
+  const version=++searchVersion, url=URL.createObjectURL(file);
+  try {
+    await ready;
+    const sample=signature(await decode(url));
+    if(version!==searchVersion) return;
+    grid($('results'),rank(sample)); $('matches').hidden=false; $('status').textContent='';
+  } catch { if(version===searchVersion) $('status').textContent='Choose a readable image file.'; }
+  finally { URL.revokeObjectURL(url); }
 };
-for(const person of people)byId('person').add(new Option(person.name));
-function score(){byId('result').textContent=Math.round(risk(+byId('days').value,+byId('orders').value)*100)+'% estimated chance of no purchase';}
-function selectPerson(){
-  const p=people[byId('person').selectedIndex];
-  byId('days').value=p.days;byId('orders').value=p.orders;
-  byId('history').textContent=p.orders+' orders in 120 days. Latest purchases: '+(p.history.slice(-3).reverse().map(h=>catalog[h.id].tone+' '+catalog[h.id].kind+' ('+(-h.day)+'d ago)').join(', ')||'none');
-  byId('suggest').textContent=recommend(p.history).slice(0,3).map(i=>i.tone+' '+i.kind).join(' · ');
-  score();
+$('clear').onclick=()=>{searchVersion++; $('matches').hidden=true; $('upload').value=''; $('status').textContent='';};
+document.querySelectorAll('.close').forEach(button=>button.onclick=()=>button.closest('dialog').close());
+const storageKey='theredline.customers.v1';
+let saved=[];
+try { saved=JSON.parse(localStorage.getItem(storageKey)||'[]'); } catch {}
+const customers=[...Retail.people,...saved];
+function profile(){
+  const p=customers[$('customer').value], risk=Retail.risk(p.days,p.orders);
+  $('profile').replaceChildren(el('h2',p.name),el('p',p.days+' days since last purchase · '+p.orders+' orders'),el('strong',Math.round(100*risk)+'% estimated inactivity risk'),el('p',risk>=.5?'Suggested action: send a personal check-in.':'Suggested action: recommend products from the current collection.'));
 }
-byId('person').onchange=selectPerson;
-byId('scenario').onsubmit=e=>{e.preventDefault();score();};
-const held=people.slice(300);
-const correct=held.filter(p=>Number(risk(p.days,p.orders)>=.5)===p.churn).length;
-byId('metric').textContent='Synthetic holdout · '+correct+' / '+held.length+' outcomes classified correctly at a 50% threshold.';
-selectPerson();bestsellers();
+function dashboard(selected=0){
+  $('customer').replaceChildren(...customers.map((p,i)=>new Option(p.name,String(i))));
+  $('customer').value=String(selected);
+  const high=customers.filter(p=>Retail.risk(p.days,p.orders)>=.5).length;
+  $('metrics').replaceChildren(...[[customers.length,'Customers'],[high,'At elevated risk'],[customers.length-high,'Lower risk']].map(([v,title])=>{const box=el('div');box.append(el('strong',v),el('span',title));return box;}));
+  profile();
+}
+$('customer').onchange=profile; $('add').onclick=()=>$('entry').showModal();
+$('form').onsubmit=e=>{
+  e.preventDefault(); const person={name:$('who').value.trim(),days:Number($('days').value),orders:Number($('orders').value)};
+  if (!person.name) return;
+  saved.push(person); customers.push(person); localStorage.setItem(storageKey,JSON.stringify(saved));
+  dashboard(customers.length-1); $('entry').close(); e.target.reset();
+};
+function navigate(){
+  const churn=['#churn','#client'].includes(location.hash);
+  $('churn').hidden=!churn; $('collection').hidden=churn;
+  document.querySelectorAll('nav a').forEach(a=>{if(a.hash===(churn?'#churn':'#collection')) a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+}
+dashboard(); navigate(); window.addEventListener('hashchange',navigate);
