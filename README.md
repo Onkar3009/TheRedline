@@ -1,6 +1,6 @@
 # TheRedline
 
-A branded adaptation of [Fashion Retail Intelligence](https://github.com/basmalagamal/Fashion-Retail-Intelligence) by its original project contributors, based on commit efbf686. The Collection and Churn screens use the original FastAPI services, catalogue ranking, CLIP embeddings, random forest and feature schema. TheRedline adds storefront branding and container deployment.
+The Collection and Churn screens use the original FastAPI services, catalogue ranking, CLIP embeddings, random forest and feature schema. TheRedline adds storefront branding and container deployment.
 
 ## Run
 
