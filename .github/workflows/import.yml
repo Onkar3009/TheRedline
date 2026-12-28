@@ -1,0 +1,24 @@
+name: Import verified upstream source
+on:
+  push:
+    branches: [full-retail-app]
+    paths: [.github/workflows/import.yml]
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore pinned retail application and preserve branding
+        run: |
+          git fetch https://github.com/basmalagamal/Fashion-Retail-Intelligence.git main
+          git checkout efbf68694140edb7a8e0653f0f07467a957a400c -- .
+          git restore --source=HEAD --staged --worktree -- README.md "Final app/static/index.html" "Final app/static/style.css"
+          git config user.name github-actions
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          tree=$(git write-tree)
+          commit=$(git commit-tree "$tree" -p HEAD -p efbf68694140edb7a8e0653f0f07467a957a400c -m "Restore full original retail application and upstream history")
+          git push origin "$commit:refs/heads/full-retail-app"

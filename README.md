@@ -1,8 +1,11 @@
 # TheRedline
-A browser-based retail collection and customer retention workspace. The Collection features 50 H&M articles, ranked within this sample by the upstream sales counts. Product metadata, sales counts and the photographed query items come from basmalagamal/Fashion-Retail-Intelligence (commit efbf686, Computer_vision.ipynb). The 50 query IDs were recovered using the original notebook seed and the ordering in ids_resnet.csv.
 
-Upload search compares downsampled RGB images. Item recommendations also consider product category. The churn dashboard uses 12,240 observed purchase lines for 146 customers from [Daqing Chen, Online Retail (2015), UCI Machine Learning Repository](https://doi.org/10.24432/C5BW33), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The build script selects identified customers by ID modulo 29, excludes returns and non-positive purchases, aggregates invoices, and replaces customer IDs with local labels. The data describes a UK online retailer and is separate from the H&M collection. Product groups are derived from description keywords. Unavailable demographic and channel fields are left empty.
+A branded adaptation of [Fashion Retail Intelligence](https://github.com/basmalagamal/Fashion-Retail-Intelligence) by its original project contributors, based on commit efbf686. The Collection and Churn screens use the original FastAPI services, catalogue ranking, CLIP embeddings, random forest and feature schema. TheRedline adds storefront branding and container deployment.
 
-The model uses eight numerical purchase-history features to predict no purchases in the next 30 days. Six monthly snapshots train a regularised logistic regression. An independent later time window checks predictions on November 9 against purchases through December 9, 2011. Missing score inputs use training means in log space. Rebuild with Python and NumPy using python build_churn.py online-retail-dataset.csv. New customer profiles are stored in the current browser.
+## Run
 
-Serve this directory with Python's http.server or another static host. Run node --test tests.cjs for the model checks.
+Use Python 3.12, install the packages in `Final app/requirements.txt`, and run `python serve.py` from the repository root. The app listens on port 7860. The local installation includes the runtime files. For cloud deployment the container can load `runtime.zip` from a private Hugging Face dataset named by `RETAIL_ASSETS_REPO`, with a read-only token supplied through the `HF_TOKEN` secret. The archive contains emb_clip.npy, models/random_forest_model.joblib, data/customers_sampled.csv, data/transactions_sampled.csv and data/sampled_images/. Only use the trusted model archive from the working installation. The upload search uses openai/clip-vit-base-patch32.
+
+## Demo
+
+Browse bestsellers and category rows, select an article to see visually similar items, and upload a photo for CLIP retrieval. In Churn, inspect the dashboard, look up a customer, or use Add Customer to enter the 45 model features and obtain a score and retention recommendations.

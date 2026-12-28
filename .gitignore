@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+Final app/emb_clip.npy
+Final app/models/random_forest_model.joblib
+Final app/data/customers_sampled.csv
+Final app/data/transactions_sampled.csv
+Final app/data/sampled_images/
